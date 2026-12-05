@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code map</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --panel: #ffffff; --ink: #1d1f23; --muted: #6b7078; --line: #e3e4e6; --hover: #f1f2f4;
+    --accent: #1f5fbf; --accent-soft: #e6eefb;
+    --added: #d9f2d9; --added-b: #2e7d32; --mod: #fff1c2; --mod-b: #b8860b; --del: #fadada; --del-b: #c62828;
+    --ctx: #f2f3f5; --ctx-b: #a3a8b0; --grp: rgba(120,130,150,.06); --grp-b: #c9cdd4;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --panel: #1d2025; --ink: #e6e7ea; --muted: #9aa0a9; --line: #30343b; --hover: #262a30;
+      --accent: #7aa7f0; --accent-soft: #23314a;
+      --added: #1f3a22; --added-b: #5fbf68; --mod: #3d3416; --mod-b: #d9ad3c; --del: #4a2224; --del-b: #e2676b;
+      --ctx: #262a31; --ctx-b: #5b616b; --grp: rgba(160,170,190,.05); --grp-b: #3a3f47;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.45 var(--sans); }
+  button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+           padding: 4px 10px; cursor: pointer; }
+  button:hover { background: var(--hover); }
+  button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  code, pre, .mono { font-family: var(--mono); font-size: 12px; }
+
+  header { height: 52px; display: flex; align-items: center; gap: 14px; padding: 0 14px; border-bottom: 1px solid var(--line);
+           background: var(--panel); }
+  header .title { font-weight: 600; white-space: nowrap; }
+  header .meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+  .tabs { display: flex; gap: 4px; }
+  #q { flex: 1; min-width: 200px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+       color: var(--ink); font: 13px var(--mono); }
+  #q:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+  main { display: grid; grid-template-columns: 250px 1fr 420px; height: calc(100% - 52px); }
+  aside, #panel { overflow: auto; background: var(--panel); }
+  aside { border-right: 1px solid var(--line); padding: 10px 0; }
+  #panel { border-left: 1px solid var(--line); }
+  .sec { padding: 4px 12px 10px; }
+  .sec h4 { margin: 8px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  .item { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 5px; cursor: pointer;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item:hover { background: var(--hover); }
+  .item.sel { background: var(--accent-soft); color: var(--accent); }
+  .item .sub { color: var(--muted); font-size: 11px; margin-left: auto; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; border: 1.5px solid var(--ctx-b); background: var(--ctx); }
+  .dot.added { background: var(--added); border-color: var(--added-b); }
+  .dot.modified { background: var(--mod); border-color: var(--mod-b); }
+  .dot.deleted { background: var(--del); border-color: var(--del-b); }
+  details > summary { cursor: pointer; padding: 3px 6px; border-radius: 5px; list-style: none; display: flex; gap: 6px; }
+  details > summary::before { content: "▸"; color: var(--muted); }
+  details[open] > summary::before { content: "▾"; }
+  details > summary:hover { background: var(--hover); }
+  details .item { padding-left: 20px; }
+
+  #stage { position: relative; overflow: hidden; }
+  #cy { position: absolute; inset: 0; }
+  .overlay { position: absolute; z-index: 5; display: flex; gap: 6px; align-items: center; }
+  #crumbs { top: 10px; left: 12px; flex-wrap: wrap; max-width: 70%; }
+  #crumbs .crumb { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 2px 10px; cursor: pointer; }
+  #crumbs .crumb:last-child { border-color: var(--accent); color: var(--accent); }
+  #crumbs .sep { color: var(--muted); }
+  #tools { top: 10px; right: 12px; }
+  #tools label { display: flex; gap: 4px; align-items: center; background: var(--panel); border: 1px solid var(--line);
+                 border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+  #msg { bottom: 10px; left: 12px; right: 470px; justify-content: flex-start; pointer-events: none; }
+  #msg span { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; color: var(--muted);
+              box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  #legend { bottom: 10px; right: 12px; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+            border-radius: 8px; padding: 5px 10px; gap: 10px; }
+  #legend .dot { display: inline-block; vertical-align: -1px; margin-right: 3px; }
+  #empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: var(--muted);
+           text-align: center; padding: 40px; }
+
+  #panel .head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+  #panel h2 { margin: 2px 0 4px; font-size: 16px; word-break: break-all; }
+  #panel .loc { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #panel .sig { margin-top: 8px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+                white-space: pre-wrap; word-break: break-word; }
+  #panel .doc { margin-top: 8px; white-space: pre-wrap; color: var(--ink); }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--ctx-b);
+           background: var(--ctx); color: var(--ink); text-transform: uppercase; letter-spacing: .03em; }
+  .badge.added { background: var(--added); border-color: var(--added-b); }
+  .badge.modified { background: var(--mod); border-color: var(--mod-b); }
+  .badge.deleted { background: var(--del); border-color: var(--del-b); }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .ptabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+  .ptabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 10px; color: var(--muted); }
+  .ptabs button.on { border-bottom-color: var(--accent); color: var(--accent); }
+  .pbody { padding: 10px 16px 30px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: var(--bg); }
+  .card .q { font-weight: 600; margin-bottom: 4px; }
+  .card .by { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .card .txt { white-space: pre-wrap; }
+  .step { border-left: 3px solid var(--accent); }
+  pre.code { margin: 0; padding: 8px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
+  pre.code .ln { display: block; padding: 0 10px 0 0; white-space: pre; }
+  pre.code .ln::before { content: attr(data-n); display: inline-block; width: 42px; padding-right: 10px; text-align: right;
+                         color: var(--muted); user-select: none; }
+  pre.code .ln.hl { background: var(--accent-soft); }
+  textarea { width: 100%; min-height: 70px; font: 13px var(--sans); color: var(--ink); background: var(--bg);
+             border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
+  .preset { display: block; width: 100%; text-align: left; margin: 4px 0; }
+  .muted { color: var(--muted); }
+  .help { position: fixed; z-index: 20; top: 58px; right: 440px; width: 420px; background: var(--panel); border: 1px solid var(--line);
+          border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.15); padding: 12px 16px; display: none; }
+  .help table { border-collapse: collapse; width: 100%; }
+  .help td { padding: 3px 6px; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .help td:first-child { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">Code map</div>
+  <div class="meta" id="meta"></div>
+  <div class="tabs">
+    <button data-view="overview">Overview</button>
+    <button data-view="changes">Changes</button>
+    <button data-view="graph">Explore</button>
+    <button data-view="flow">Flow</button>
+  </div>
+  <input id="q" list="names" autocomplete="off" spellcheck="false"
+         placeholder="search  ·  callers X  ·  callees X 2  ·  path A B  ·  flow X  ·  group G   ( / to focus )">
+  <datalist id="names"></datalist>
+  <button id="helpBtn" title="Commands and mouse actions">?</button>
+</header>
+<main>
+  <aside id="side"></aside>
+  <section id="stage">
+    <div id="cy"></div>
+    <div id="empty"></div>
+    <div class="overlay" id="crumbs"></div>
+    <div class="overlay" id="tools">
+      <label title="Draw modules as boxes"><input type="checkbox" id="grpToggle" checked> modules</label>
+      <button id="fitBtn" title="Fit to screen">Fit</button>
+    </div>
+    <div class="overlay" id="legend">
+      <span><span class="dot added"></span>added</span><span><span class="dot modified"></span>modified</span>
+      <span><span class="dot deleted"></span>deleted</span><span><span class="dot"></span>unchanged</span>
+      <span>- - - inferred call</span><span>✎ has notes</span>
+    </div>
+    <div class="overlay" id="msg"></div>
+  </section>
+  <section id="panel"></section>
+</main>
+<div class="help" id="help">
+  <table>
+    <tr><td>text</td><td>Search functions by name. Enter opens the best match.</td></tr>
+    <tr><td>callers X [n]</td><td>Who calls X, n levels up (default 1).</td></tr>
+    <tr><td>callees X [n]</td><td>What X calls, n levels down.</td></tr>
+    <tr><td>path A B</td><td>Shortest call chain from A to B.</td></tr>
+    <tr><td>flow X</td><td>Control-flow chart of X. Click a ▶ call step to drill into it.</td></tr>
+    <tr><td>group G</td><td>All functions in a stage or module.</td></tr>
+    <tr><td>changed</td><td>Changed functions and their direct neighbours.</td></tr>
+    <tr><td>click</td><td>Details, code and "Ask the agent" in the right panel.</td></tr>
+    <tr><td>double-click</td><td>Graph: add callers and callees. Flow: open the called function.</td></tr>
+    <tr><td>Esc</td><td>Clear the query box.</td></tr>
+  </table>
+  <p class="muted" style="margin:8px 0 0">Calls come from parsing the code, not from an AI. Dashed arrows are matched by a
+  unique method name only, so check them. Explanations in "Notes" were written by an agent.</p>
+</div>
+
+<!--__LIBS__-->
+<script>
+const DATA = /*__DATA__*/null;
+(function () {
+  "use strict";
+  cytoscape.use(cytoscapeDagre);
+  const defs = DATA.defs, notes = DATA.notes || {}, flows = DATA.flows || {}, meta = DATA.meta;
+  const OUT = {}, IN = {};
+  for (const [a, b, inf] of DATA.edges) {
+    (OUT[a] = OUT[a] || new Map()).set(b, !!inf);
+    (IN[b] = IN[b] || new Map()).set(a, !!inf);
+  }
+  const ids = Object.keys(defs);
+  const changed = ids.filter(id => defs[id].status).sort(byStatus);
+  const decisionsByDef = {};
+  for (const dc of DATA.decisions || []) if (dc.def) (decisionsByDef[dc.def] = decisionsByDef[dc.def] || []).push(dc);
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  function byStatus(a, b) {
+    const o = { added: 0, modified: 1, deleted: 2, "": 3 };
+    return (o[defs[a].status] - o[defs[b].status]) || defs[a].qual.localeCompare(defs[b].qual);
+  }
+  const label = id => { const d = defs[id]; return d.kind === "module" ? `${d.module} (script)` : d.kind === "class" ? d.qual : d.qual + "()"; };
+
+  // ------------------------------------------------------------------ state
+  const S = { view: "overview", visible: new Set(), selected: null, flowStack: [], tab: "info", step: null, highlight: new Set() };
+
+  // ------------------------------------------------------------------ cytoscape
+  const ctx = document.createElement("canvas").getContext("2d");
+  function tw(text, size) { ctx.font = `${size || 12}px ${css("--sans")}`; return ctx.measureText(text).width; }
+  function box(text, size, maxW) {
+    const w = tw(text, size);
+    if (w + 26 <= maxW) return { w: w + 26, h: 30 };
+    const lines = Math.ceil(w / (maxW - 26)) + (w > 2 * maxW ? 1 : 0);
+    return { w: maxW, h: 14 + lines * 16 };
+  }
+  const cy = cytoscape({ container: $("#cy"), minZoom: 0.1, maxZoom: 3, boxSelectionEnabled: false });
+  function applyStyle() {
+    cy.style([
+      { selector: "node", style: { label: "data(label)", "font-size": 12, "font-family": css("--sans"), color: css("--ink"),
+        "text-valign": "center", "text-halign": "center", "text-wrap": "wrap", "text-max-width": d => Math.max(40, d.data("w") - 20),
+        width: "data(w)", height: "data(h)", shape: "round-rectangle", "background-color": css("--ctx"),
+        "border-width": 1, "border-color": css("--ctx-b") } },
+      { selector: "node.added", style: { "background-color": css("--added"), "border-color": css("--added-b"), "border-width": 2 } },
+      { selector: "node.modified", style: { "background-color": css("--mod"), "border-color": css("--mod-b"), "border-width": 2 } },
+      { selector: "node.deleted", style: { "background-color": css("--del"), "border-color": css("--del-b"), "border-width": 2, "border-style": "dashed" } },
+      { selector: "node.grp", style: { "background-color": css("--grp"), "border-color": css("--grp-b"), "border-style": "dashed",
+        "text-valign": "top", "text-halign": "center", "font-size": 11, color: css("--muted"), "text-margin-y": -4, padding: 14, shape: "round-rectangle" } },
+      { selector: "node.stage", style: { "font-size": 13, "font-weight": 600, "text-max-width": 1000 } },
+      { selector: "node.dim", style: { opacity: 0.35 } },
+      { selector: "node.hl", style: { "border-color": "#e07b00", "border-width": 3 } },
+      { selector: "node:selected, node.sel", style: { "border-color": css("--accent"), "border-width": 3 } },
+      // flow chart shapes
+      { selector: "node.f-start", style: { shape: "round-rectangle", "background-color": css("--accent-soft"), "border-color": css("--accent"), "border-width": 2 } },
+      { selector: "node.f-return, node.f-end", style: { shape: "round-rectangle", "background-color": css("--added"), "border-color": css("--added-b") } },
+      { selector: "node.f-raise", style: { shape: "round-rectangle", "background-color": css("--del"), "border-color": css("--del-b") } },
+      { selector: "node.f-branch", style: { shape: "diamond", "background-color": css("--panel") } },
+      { selector: "node.f-except", style: { shape: "diamond", "background-color": css("--mod"), "border-color": css("--mod-b") } },
+      { selector: "node.f-loop", style: { shape: "hexagon", "background-color": css("--panel") } },
+      { selector: "node.f-call", style: { "border-style": "double", "border-width": 4, "border-color": css("--accent") } },
+      { selector: "node.f-block, node.f-try, node.f-with", style: { shape: "rectangle", "background-color": css("--panel") } },
+      { selector: "edge", style: { width: 1.5, "line-color": css("--ctx-b"), "target-arrow-color": css("--ctx-b"),
+        "target-arrow-shape": "triangle", "curve-style": "bezier", "arrow-scale": 0.9, label: "data(label)", "font-size": 10,
+        color: css("--muted"), "text-background-color": css("--bg"), "text-background-opacity": 1, "text-background-padding": 2 } },
+      { selector: "edge.inf", style: { "line-style": "dashed" } },
+      { selector: "edge.raise", style: { "line-style": "dashed", "line-color": css("--del-b"), "target-arrow-color": css("--del-b") } },
+      { selector: "edge.back", style: { "line-style": "dotted" } },
+      { selector: "edge.agg", style: { width: "data(wt)" } },
+      { selector: "edge.hl", style: { "line-color": "#e07b00", "target-arrow-color": "#e07b00", width: 3 } },
+      { selector: "edge.near", style: { "line-color": css("--accent"), "target-arrow-color": css("--accent"), width: 2 } },
+    ]);
+  }
+  applyStyle();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyStyle(); });
+
+  function layout(dir) {
+    cy.layout({ name: "dagre", rankDir: dir || "LR", nodeSep: 18, rankSep: dir === "TB" ? 34 : 50, edgeSep: 8,
+                padding: 30, animate: false, fit: true }).run();
+    if (cy.zoom() > 1.2) { cy.zoom(1.2); cy.center(); }
+  }
+  function msg(t) { $("#msg").innerHTML = t ? `<span>${t}</span>` : ""; }
+  function empty(t) { const e = $("#empty"); e.style.display = t ? "flex" : "none"; e.innerHTML = t || ""; }
+
+  // ------------------------------------------------------------------ graph views
+  function renderGraph(focus) {
+    S.view = "graph"; syncTabs(); $("#crumbs").innerHTML = ""; $("#tools").style.display = "flex";
+    cy.elements().remove(); empty(S.visible.size ? "" : "Nothing to show. Search for a function, or open Overview.");
+    const grp = $("#grpToggle").checked, els = [], parents = new Set();
+    for (const id of S.visible) {
+      const d = defs[id]; if (!d) continue;
+      const parent = grp ? "m:" + d.module : undefined;
+      if (parent) parents.add(d.module);
+      const lab = label(id) + (notes[id] ? "  ✎" : "");
+      els.push({ group: "nodes", data: { id, label: lab, parent, ...box(lab, 12, 230) },
+                 classes: [d.status, S.highlight.has(id) ? "hl" : "", id === S.selected ? "sel" : ""].join(" ") });
+    }
+    for (const m of parents) els.push({ group: "nodes", data: { id: "m:" + m, label: m, w: 10, h: 10 }, classes: "grp" });
+    for (const a of S.visible) for (const [b, inf] of OUT[a] || [])
+      if (S.visible.has(b)) els.push({ group: "edges", data: { id: a + ">" + b, source: a, target: b, label: "" },
+        classes: (inf ? "inf " : "") + (S.highlight.has(a) && S.highlight.has(b) ? "hl" : "") });
+    cy.add(els); layout("LR"); markNear();
+    if (focus && cy.$id(focus).length && cy.zoom() < 0.55) { cy.zoom(0.8); cy.center(cy.$id(focus)); }
+  }
+  function markNear() {
+    cy.edges().removeClass("near");
+    if (S.selected && S.view === "graph") cy.$id(S.selected).connectedEdges().addClass("near");
+    cy.nodes().removeClass("sel"); if (S.selected) cy.$id(S.selected).addClass("sel");
+  }
+  function neighbours(id, dir, depth) {
+    const res = new Set([id]); let front = [id];
+    for (let i = 0; i < depth; i++) {
+      const next = [];
+      for (const x of front) for (const m of [dir !== "in" ? OUT[x] : null, dir !== "out" ? IN[x] : null])
+        if (m) for (const y of m.keys()) if (!res.has(y)) { res.add(y); next.push(y); }
+      front = next; if (res.size > 150) break;
+    }
+    return res;
+  }
+  function showChanges() {
+    S.highlight = new Set();
+    if (!changed.length) { S.view = "changes"; syncTabs(); cy.elements().remove(); $("#crumbs").innerHTML = ""; msg("");
+      empty(meta.base ? `No Python changes compared with <code>${esc(meta.base)}</code>.<br>Regenerate with <code>--base main</code> (or another ref) to compare a branch.` :
+                        "This map was built without git, so there are no changes to show."); return; }
+    S.visible = new Set();
+    for (const id of changed) { S.visible.add(id); if (defs[id].status !== "deleted") for (const n of neighbours(id, "both", 1)) S.visible.add(n); }
+    renderGraph(); S.view = "changes"; syncTabs();
+    msg(`${changed.length} changed definitions and their direct callers and callees.`);
+  }
+  function showOverview() {
+    S.view = "overview"; syncTabs(); $("#crumbs").innerHTML = ""; $("#tools").style.display = "none"; empty("");
+    cy.elements().remove();
+    const g = {}, agg = {};
+    for (const id of ids) { const d = defs[id]; if (d.kind === "class") continue;
+      const x = g[d.group] = g[d.group] || { n: 0, ch: 0 }; x.n++; if (d.status) x.ch++; }
+    for (const [a, b] of DATA.edges) { const ga = defs[a].group, gb = defs[b].group;
+      if (ga !== gb) agg[ga + "\u0000" + gb] = (agg[ga + "\u0000" + gb] || 0) + 1; }
+    const els = [];
+    for (const [name, x] of Object.entries(g)) {
+      const lab = `${name}\n${x.n} function${x.n === 1 ? "" : "s"}${x.ch ? ` · ${x.ch} changed` : ""}`;
+      const w = Math.max(...lab.split("\n").map(l => tw(l, 14))) + 40;
+      els.push({ group: "nodes", data: { id: "g:" + name, label: lab, w, h: 52 },
+                 classes: "stage " + (x.ch ? "modified" : "") });
+    }
+    const max = Math.max(1, ...Object.values(agg));
+    for (const [k, n] of Object.entries(agg)) { const [a, b] = k.split("\u0000");
+      els.push({ group: "edges", data: { id: "e:" + k, source: "g:" + a, target: "g:" + b, label: String(n), wt: 1 + 4 * n / max }, classes: "agg" }); }
+    cy.add(els); layout("LR");
+    msg(meta.stages ? "Pipeline stages from docs/agent/stages.json. Click a stage to open it. Numbers = calls between stages."
+                    : "One box per module (add docs/agent/stages.json to group them into pipeline stages). Click a box to open it.");
+  }
+  function showGroup(name) {
+    const members = ids.filter(id => defs[id].group === name && defs[id].kind !== "class");
+    S.visible = new Set(members.slice(0, 120)); S.highlight = new Set();
+    renderGraph(); msg(`${esc(name)}: ${members.length} definitions${members.length > 120 ? " (first 120 shown)" : ""}. Double-click a node to pull in its callers and callees.`);
+  }
+
+  // ------------------------------------------------------------------ flow view
+  function showFlow(id, push) {
+    if (!defs[id]) return;
+    if (push === "reset") S.flowStack = [id]; else if (push) S.flowStack.push(id);
+    else if (!S.flowStack.length || S.flowStack[S.flowStack.length - 1] !== id) S.flowStack = [id];
+    S.view = "flow"; syncTabs(); $("#tools").style.display = "none"; S.step = null;
+    select(id, true);
+    const f = flows[id];
+    cy.elements().remove(); renderCrumbs();
+    if (!f) { empty(defs[id].kind === "class" || defs[id].kind === "module"
+      ? "Flow charts are drawn for functions and methods. Use Explore to see what this calls."
+      : defs[id].status === "deleted" ? "This function was deleted, so there is no flow chart." : "No flow chart (function too large or not parsed)."); return; }
+    empty("");
+    const els = f.nodes.map(n => {
+      let lab = n.label, b = box(lab, 12, 240);
+      if (n.kind === "branch" || n.kind === "except") b = { w: Math.min(b.w * 1.5, 320), h: Math.max(56, b.h * 1.7) };
+      if (n.kind === "loop") b = { w: b.w + 30, h: Math.max(40, b.h + 8) };
+      return { group: "nodes", data: { id: id + "#" + n.id, label: lab, ...b, fn: n }, classes: "f-" + n.kind };
+    });
+    for (const e of f.edges) els.push({ group: "edges", data: { id: id + "#" + e.s + ">" + e.t + e.label, source: id + "#" + e.s,
+      target: id + "#" + e.t, label: e.label }, classes: e.style });
+    cy.add(els); layout("TB");
+    msg("Double-bordered steps call into this repo: double-click to open that function's flow. Click any step to see its code.");
+  }
+  function renderCrumbs() {
+    $("#crumbs").innerHTML = S.flowStack.map((id, i) =>
+      `<span class="crumb" data-i="${i}">${esc(label(id))}</span>`).join('<span class="sep">›</span>');
+  }
+  $("#crumbs").addEventListener("click", e => { const c = e.target.closest(".crumb"); if (!c) return;
+    const i = +c.dataset.i; S.flowStack = S.flowStack.slice(0, i + 1); showFlow(S.flowStack[i]); });
+
+  // ------------------------------------------------------------------ events
+  cy.on("tap", "node", e => {
+    const n = e.target, id = n.id();
+    if (S.view === "overview") return showGroup(id.slice(2));
+    if (n.hasClass("grp")) return;
+    if (S.view === "flow") { S.step = n.data("fn"); S.tab = S.tab === "ask" ? "ask" : "info"; return renderPanel(); }
+    select(id);
+  });
+  cy.on("dbltap", "node", e => {
+    const n = e.target;
+    if (S.view === "flow") { const t = (n.data("fn") || {}).targets || []; if (t.length === 1) showFlow(t[0], true);
+      else if (t.length > 1) { S.step = n.data("fn"); renderPanel(); msg("This step calls several functions: pick one in the right panel."); } return; }
+    if (S.view === "graph" || S.view === "changes") { if (n.hasClass("grp")) return;
+      for (const x of neighbours(n.id(), "both", 1)) S.visible.add(x); renderGraph(n.id()); S.selected = n.id(); markNear(); }
+  });
+  cy.on("tap", e => { if (e.target === cy && S.view === "flow") { S.step = null; renderPanel(); } });
+
+  document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => {
+    const v = b.dataset.view;
+    if (v === "overview") showOverview(); else if (v === "changes") showChanges();
+    else if (v === "graph") { if (!S.visible.size && S.selected) S.visible = neighbours(S.selected, "both", 1); renderGraph(S.selected); }
+    else if (v === "flow") { const id = S.selected || changed.find(x => flows[x]); if (id) showFlow(id, "reset"); else msg("Select a function first."); }
+  }));
+  function syncTabs() { document.querySelectorAll("[data-view]").forEach(b =>
+    b.classList.toggle("on", b.dataset.view === S.view || (S.view === "graph" && b.dataset.view === "graph"))); }
+  $("#grpToggle").addEventListener("change", () => renderGraph(S.selected));
+  $("#fitBtn").addEventListener("click", () => cy.fit(undefined, 30));
+  $("#helpBtn").addEventListener("click", () => { const h = $("#help"); h.style.display = h.style.display === "block" ? "none" : "block"; });
+  document.addEventListener("keydown", e => {
+    if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") { e.preventDefault(); $("#q").focus(); }
+    if (e.key === "Escape") { $("#q").value = ""; renderSide(); $("#help").style.display = "none"; }
+  });
+
+  // ------------------------------------------------------------------ query
+  function find(x) {
+    if (!x) return [];
+    if (defs[x]) return [x];
+    const lx = x.toLowerCase();
+    const tiers = [
+      id => defs[id].qual === x,
+      id => defs[id].qual.endsWith("." + x) || id.endsWith(":" + x),
+      id => defs[id].qual.toLowerCase() === lx,
+      id => id.toLowerCase().includes(lx),
+    ];
+    for (const t of tiers) { const r = ids.filter(t); if (r.length) return r.sort((a, b) => byStatus(a, b) || a.length - b.length); }
+    return [];
+  }
+  function one(x) {
+    const r = find(x);
+    if (!r.length) { msg(`No function matches <code>${esc(x)}</code>.`); return null; }
+    if (r.length > 1) msg(`<code>${esc(x)}</code> matches ${r.length}; using <code>${esc(r[0])}</code>. Type more of the name to pick another.`);
+    return r[0];
+  }
+  function bfsPath(a, b, adj) {
+    const prev = new Map([[a, null]]), q = [a];
+    while (q.length) { const x = q.shift(); if (x === b) break;
+      for (const y of adj(x)) if (!prev.has(y)) { prev.set(y, x); q.push(y); } }
+    if (!prev.has(b)) return null;
+    const p = []; for (let x = b; x !== null; x = prev.get(x)) p.unshift(x); return p;
+  }
+  function run(text) {
+    const t = text.trim(); if (!t) return;
+    const [cmd, ...rest] = t.split(/\s+/);
+    const c = cmd.toLowerCase();
+    if (c === "callers" || c === "callees") {
+      const id = one(rest[0]); if (!id) return; const n = Math.min(+rest[1] || 1, 6);
+      S.visible = neighbours(id, c === "callers" ? "in" : "out", n); S.highlight = new Set([id]); S.selected = id;
+      renderGraph(id); select(id, true);
+      return msg(`${c === "callers" ? "Who calls" : "What is called by"} <code>${esc(label(id))}</code>, ${n} level${n > 1 ? "s" : ""}: ${S.visible.size - 1} functions.`);
+    }
+    if (c === "path") {
+      const a = one(rest[0]), b = one(rest[1]); if (!a || !b) return;
+      const out = x => (OUT[x] || new Map()).keys(), inn = x => (IN[x] || new Map()).keys();
+      let p = bfsPath(a, b, out), note = `Call chain from <code>${esc(label(a))}</code> to <code>${esc(label(b))}</code>`;
+      if (!p) { p = bfsPath(b, a, out); note = `No path that way; <code>${esc(label(b))}</code> leads to <code>${esc(label(a))}</code> instead`; }
+      if (!p) { p = bfsPath(a, b, x => [...out(x), ...inn(x)]); note = "No call chain either way; showing the shortest connection ignoring direction"; }
+      if (!p) return msg("These two functions are not connected.");
+      S.visible = new Set(p); S.highlight = new Set(p); S.selected = a; renderGraph(); select(a, true);
+      return msg(`${note}: ${p.length - 1} step${p.length > 2 ? "s" : ""}.`);
+    }
+    if (c === "flow") { const id = one(rest.join(" ")); if (id) showFlow(id, "reset"); return; }
+    if (c === "group" || c === "stage" || c === "module") {
+      const name = rest.join(" "), groups = [...new Set(ids.map(i => defs[i].group))];
+      const g = groups.find(x => x === name) || groups.find(x => x.toLowerCase().includes(name.toLowerCase()));
+      return g ? showGroup(g) : msg(`No group called <code>${esc(name)}</code>.`);
+    }
+    if (c === "changed" || c === "changes") return showChanges();
+    if (c === "overview") return showOverview();
+    if (c === "help") { $("#help").style.display = "block"; return; }
+    const id = one(t); if (!id) return;
+    if (S.view !== "graph" && S.view !== "changes") S.visible = neighbours(id, "both", 1);
+    else S.visible.add(id);
+    S.highlight = new Set(); S.selected = id; renderGraph(id); select(id, true);
+  }
+  $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { run(e.target.value); } });
+  $("#q").addEventListener("input", () => renderSide());
+
+  // ------------------------------------------------------------------ sidebar
+  function itemHtml(id, sub) {
+    const d = defs[id];
+    return `<div class="item ${id === S.selected ? "sel" : ""}" data-id="${esc(id)}" title="${esc(id)}">
+      <span class="dot ${d.status}"></span><span>${esc(label(id))}${notes[id] ? " ✎" : ""}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</div>`;
+  }
+  function renderSide() {
+    const qv = $("#q").value.trim(), parts = [];
+    const isCmd = /^(callers|callees|path|flow|group|stage|module|changed|changes|overview|help)\b/i.test(qv);
+    if (qv && !isCmd) {
+      const r = find(qv).slice(0, 60);
+      parts.push(`<div class="sec"><h4>Matches (${r.length})</h4>${r.map(id => itemHtml(id, defs[id].module)).join("") || '<div class="muted">none</div>'}</div>`);
+    }
+    if (changed.length) parts.push(`<div class="sec"><h4>Changed (${changed.length})</h4>${changed.map(id => itemHtml(id, defs[id].status)).join("")}</div>`);
+    if ((DATA.decisions || []).length) parts.push(`<div class="sec"><h4>Decisions</h4>${DATA.decisions.map(dc =>
+      `<div class="item" data-id="${esc(dc.def || "")}" title="${esc(dc.body)}"><b>${esc(dc.id)}</b>&nbsp;${esc(dc.title)}</div>`).join("")}</div>`);
+    const noted = Object.keys(notes).filter(id => defs[id]);
+    if (noted.length) parts.push(`<div class="sec"><h4>Explained by agent (${noted.length})</h4>${noted.map(id => itemHtml(id)).join("")}</div>`);
+    const groups = {};
+    for (const id of ids) if (defs[id].kind !== "class") (groups[defs[id].group] = groups[defs[id].group] || []).push(id);
+    parts.push(`<div class="sec"><h4>Browse</h4>${Object.keys(groups).sort().map(g =>
+      `<details data-g="${esc(g)}"><summary>${esc(g)} <span class="muted">${groups[g].length}</span></summary></details>`).join("")}</div>`);
+    if (meta.parse_errors && meta.parse_errors.length) parts.push(`<div class="sec"><h4>Not parsed</h4><div class="muted">${meta.parse_errors.map(esc).join("<br>")}</div></div>`);
+    $("#side").innerHTML = parts.join("");
+    $("#side").querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => {
+      if (d.open && d.children.length === 1) d.insertAdjacentHTML("beforeend",
+        groups[d.dataset.g].sort((a, b) => defs[a].line - defs[b].line || 0).map(id => itemHtml(id)).join(""));
+    }));
+  }
+  $("#side").addEventListener("click", e => {
+    const it = e.target.closest(".item"); if (!it || !it.dataset.id) return;
+    const id = it.dataset.id;
+    if (S.view === "flow") return showFlow(id, "reset");
+    if (S.view === "overview" || !cy.$id(id).length) { S.visible = S.view === "overview" ? neighbours(id, "both", 1) : new Set([...S.visible, ...neighbours(id, "both", 1)]); renderGraph(id); }
+    select(id);
+  });
+
+  // ------------------------------------------------------------------ panel
+  function select(id, quiet) {
+    S.selected = id; if (!quiet) S.step = null;
+    if (S.tab !== "ask" && S.tab !== "code") S.tab = "info";
+    markNear(); renderPanel();
+    document.querySelectorAll("#side .item").forEach(el => el.classList.toggle("sel", el.dataset.id === id));
+  }
+  function list(title, m) {
+    const arr = m ? [...m.entries()] : [];
+    return `<h4 style="margin:12px 0 4px">${title} (${arr.length})</h4>` + (arr.length ? arr.sort((a, b) => byStatus(a[0], b[0])).map(([x, inf]) =>
+      itemHtml(x, inf ? "inferred" : defs[x].module)).join("") : '<div class="muted">none in this repo</div>');
+  }
+  function codeHtml(d, hl) {
+    if (!d.src) return '<div class="muted">No source (deleted, or module-level code).</div>';
+    return '<pre class="code">' + d.src.split("\n").map((l, i) =>
+      `<span class="ln${hl && d.line + i === hl ? " hl" : ""}" data-n="${d.line + i}">${esc(l) || " "}</span>`).join("") + "</pre>";
+  }
+  const PRESETS = [
+    "Explain what this does, step by step, and why it is built this way.",
+    "Why was this changed in the current diff? Name the decision (D-n) if there is one.",
+    "What depends on this, and what would break if its signature or behavior changed?",
+    "Is anything here risky, surprising or likely to be a bug?",
+  ];
+  function prompt(id, q) {
+    const d = defs[id], qq = q.replace(/"/g, "'");
+    const step = S.step && S.view === "flow" && S.flowStack[S.flowStack.length - 1] === id && S.step.line ? ` (focus on line ${S.step.line}: ${S.step.label})` : "";
+    return `About \`${id}\` in ${d.file}${d.line ? ":" + d.line : ""}${d.status ? ` (${d.status} in the current change)` : ""}${step}:
+${q}
+
+Answer in plain language, at most 10 lines. Then save your answer to the code map so I can read it there:
+python3 ${meta.script} note "${id}" --by "<your model name>" --question "${qq}" --text "<your answer>"
+python3 ${meta.script} html --base ${meta.base || "none"} --out ${meta.out}`;
+  }
+  function renderPanel() {
+    const id = S.selected, P = $("#panel");
+    if (!id || !defs[id]) {
+      P.innerHTML = `<div class="pbody"><h2 style="margin-top:14px">${esc(meta.repo)}</h2>
+        <p class="muted">${ids.length} definitions · ${DATA.edges.length} calls · ${changed.length} changed · ${Object.keys(notes).length} explained</p>
+        <p>Click a box to inspect it. Type a name or a command in the search box, e.g.
+        <code>callers preprocess</code> or <code>flow train</code>. Press <b>?</b> for all commands.</p></div>`;
+      return;
+    }
+    const d = defs[id], ins = IN[id], outs = OUT[id], nts = notes[id] || [], decs = decisionsByDef[id] || [];
+    let body = "";
+    if (S.tab === "info") {
+      if (S.step) {
+        const t = S.step.targets || [];
+        body += `<div class="card step"><div class="q">Step${S.step.line ? ` · line ${S.step.line}` : ""}</div><div class="mono">${esc(S.step.label)}</div>
+          ${t.length ? `<div style="margin-top:6px">Calls: ${t.map(x => `<button class="go" data-id="${esc(x)}">open ${esc(label(x))}</button>`).join(" ")}</div>` : ""}</div>`;
+      }
+      if (decs.length) body += `<h4 style="margin:12px 0 4px">Decisions</h4>` + decs.map(dc =>
+        `<div class="card"><div class="q">${esc(dc.id)}: ${esc(dc.title)} <span class="muted">${esc(dc.tier)}</span></div><div class="txt">${esc(dc.body)}</div></div>`).join("");
+      if (nts.length) body += `<h4 style="margin:12px 0 4px">Notes from agents</h4>` + nts.slice().reverse().map(n =>
+        `<div class="card">${n.question ? `<div class="q">${esc(n.question)}</div>` : ""}<div class="txt">${esc(n.text)}</div><div class="by">${esc(n.by)} · ${esc(n.date)}</div></div>`).join("");
+      body += list("Called by", ins) + list("Calls", outs);
+    } else if (S.tab === "code") {
+      body = codeHtml(d, S.step && S.step.line);
+    } else {
+      body = `<p class="muted" style="margin-top:4px">Pick a question or write your own. "Copy prompt" puts it on your clipboard for your agent.
+        Its answer is saved to this map and appears under Notes after the map is regenerated.</p>
+        ${PRESETS.map((p, i) => `<button class="preset" data-p="${i}">${esc(p)}</button>`).join("")}
+        <textarea id="askq" placeholder="Your own question about this function…"></textarea>
+        <div class="actions"><button id="copyAsk" class="on">Copy prompt</button><span id="copied" class="muted"></span></div>
+        <h4 style="margin:12px 0 4px">Prompt</h4><pre class="code" id="askPrev" style="white-space:pre-wrap;padding:8px 10px"></pre>`;
+    }
+    P.innerHTML = `<div class="head">
+        <div>${d.status ? `<span class="badge ${d.status}">${d.status}</span> ` : ""}<span class="muted">${esc(d.kind)}</span></div>
+        <h2>${esc(d.kind === "module" ? label(id) : d.qual)}</h2>
+        <div class="loc"><span class="mono">${esc(d.module)}</span>·<span class="mono">${esc(d.file)}${d.line ? ":" + d.line : ""}</span>
+          <button id="copyLoc" title="Copy file:line">copy</button></div>
+        ${d.sig || d.kind === "function" || d.kind === "method" ? `<div class="sig mono">${esc(d.qual.split(".").pop())}(${esc(d.sig)})</div>` : ""}
+        ${d.doc ? `<div class="doc">${esc(d.doc.split("\n\n")[0])}</div>` : ""}
+        <div class="actions">
+          <button data-act="flow">Flow chart</button><button data-act="callers">Callers</button>
+          <button data-act="callees">Callees</button><button data-act="focus">Focus</button>
+          ${S.view === "graph" || S.view === "changes" ? '<button data-act="hide">Hide</button>' : ""}
+        </div></div>
+      <div class="ptabs"><button data-tab="info" class="${S.tab === "info" ? "on" : ""}">Details</button>
+        <button data-tab="code" class="${S.tab === "code" ? "on" : ""}">Code</button>
+        <button data-tab="ask" class="${S.tab === "ask" ? "on" : ""}">Ask the agent</button></div>
+      <div class="pbody">${body}</div>`;
+    if (S.tab === "code") { const h = P.querySelector(".ln.hl"); if (h) h.scrollIntoView({ block: "center" }); }
+    if (S.tab === "ask") {
+      const upd = q => { $("#askPrev").textContent = prompt(id, q || "<your question>"); };
+      upd(""); $("#askq").addEventListener("input", e => upd(e.target.value));
+      P.querySelectorAll(".preset").forEach(b => b.addEventListener("click", () => { $("#askq").value = PRESETS[+b.dataset.p]; upd(PRESETS[+b.dataset.p]); }));
+      $("#copyAsk").addEventListener("click", () => {
+        const text = prompt(id, $("#askq").value.trim() || PRESETS[0]);
+        copy(text).then(ok => { $("#copied").textContent = ok ? "Copied. Paste it to Claude or Gemini." : "Copy blocked: select the prompt below."; });
+      });
+    }
+  }
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext !== false) return navigator.clipboard.writeText(text).then(() => true, () => fallback());
+    return Promise.resolve(fallback());
+    function fallback() { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); return ok; }
+  }
+  $("#panel").addEventListener("click", e => {
+    const tab = e.target.closest("[data-tab]"); if (tab) { S.tab = tab.dataset.tab; return renderPanel(); }
+    const go = e.target.closest(".go"); if (go) return showFlow(go.dataset.id, true);
+    const it = e.target.closest(".item"); if (it) { const x = it.dataset.id;
+      if (S.view === "flow") return showFlow(x, "reset");
+      if (S.view === "overview") { S.visible = neighbours(x, "both", 1); renderGraph(x); }
+      else if (!S.visible.has(x)) { S.visible.add(x); renderGraph(x); }
+      return select(x); }
+    if (e.target.id === "copyLoc") { const d = defs[S.selected]; copy(`${d.file}:${d.line}`).then(() => { e.target.textContent = "copied"; }); return; }
+    const a = e.target.closest("[data-act]"); if (!a) return;
+    const id = S.selected;
+    ({ flow: () => showFlow(id, "reset"),
+       callers: () => run(`callers ${id}`), callees: () => run(`callees ${id}`),
+       focus: () => { S.visible = neighbours(id, "both", 1); S.highlight = new Set([id]); renderGraph(id); },
+       hide: () => { S.visible.delete(id); S.selected = null; renderGraph(); renderPanel(); } })[a.dataset.act]();
+  });
+
+  // ------------------------------------------------------------------ boot
+  $("#meta").textContent = [meta.repo, meta.head && "@ " + meta.head, meta.base && changed.length ? `changes vs ${meta.base}` : "",
+                            "built " + meta.generated].filter(Boolean).join(" · ");
+  document.title = `Code map · ${meta.repo}`;
+  const dl = $("#names"), seen = new Set();
+  for (const id of ids) { const q = defs[id].qual; if (!seen.has(q) && seen.size < 4000) { seen.add(q); dl.insertAdjacentHTML("beforeend", `<option value="${esc(q)}">`); } }
+  renderSide(); renderPanel();
+  if (changed.length) showChanges(); else showOverview();
+})();
+</script>
+</body>
+</html>
