@@ -1,6 +1,6 @@
 ---
 name: codebase-map
-description: Build or refresh docs/ARCHITECTURE.md, a verified map of how a repository works - pipeline stages, entry points, call trees, data shapes, config and where to make common changes. Use when starting work in an unfamiliar repo or area, when the user asks how the code works or for an overview or architecture diagram, or when ARCHITECTURE.md is missing or older than the code.
+description: "[grimoire] Build or refresh docs/ARCHITECTURE.md, a verified map of how a repository works - pipeline stages, entry points, call trees, data shapes, config and where to make common changes. Use when starting work in an unfamiliar repo or area, when the user asks how the code works or for an overview or architecture diagram, or when ARCHITECTURE.md is missing or older than the code."
 ---
 
 # codebase-map

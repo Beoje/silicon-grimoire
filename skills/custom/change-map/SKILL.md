@@ -1,6 +1,6 @@
 ---
 name: change-map
-description: Map what a code change did - pipeline stages, call graph and per-function control flow - as Mermaid plus an interactive, queryable HTML map, using a parser rather than guesses. Use after finishing a change, before handing work to a reviewer, when the user asks to see, visualize or diagram what changed or how code flows, or when the user pastes a question copied from the code map.
+description: "[grimoire] Map what a code change did - pipeline stages, call graph and per-function control flow - as Mermaid plus an interactive, queryable HTML map, using a parser rather than guesses. Use after finishing a change, before handing work to a reviewer, when the user asks to see, visualize or diagram what changed or how code flows, or when the user pastes a question copied from the code map."
 ---
 
 # change-map

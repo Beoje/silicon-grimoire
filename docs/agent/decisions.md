@@ -69,3 +69,10 @@
 - Instead of: Committing every review file permanently or rewriting `cross-review/SKILL.md`.
 - Because: Reviews are ephemeral per-change checks, while `decisions.md`, `notes.json`, and `stages.json` hold long-term rationale.
 - Revert by: Remove `docs/agent/reviews/` from `.gitignore`.
+
+### D-11: Tag own skill descriptions with [grimoire]            [Tier 1]
+- Where: `skills/custom/*/SKILL.md` (frontmatter `description`)
+- Chose: Prefix each description with `[grimoire]`, double-quoting the value because an unquoted YAML value starting with `[` parses as a list.
+- Instead of: Renaming skill folders (`gr-*`, a Tier 2 rename) or packaging the repo as a plugin (`silicon-grimoire:` prefix, out of scope).
+- Because: The tag is visible in `/skills` and the model's skill list without changing names, symlinks or `../change-map` paths.
+- Revert by: Remove `[grimoire] ` and the surrounding quotes from the four `description` lines.

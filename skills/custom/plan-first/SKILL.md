@@ -1,6 +1,6 @@
 ---
 name: plan-first
-description: Write a one-screen plan with scope, an intended-change diagram and the decisions that need the user's approval, then stop and wait. Use before any task that touches more than one file or about 50 lines, adds a dependency, changes an interface or numerical results, or whenever the user says plan, design, propose or "before you start".
+description: "[grimoire] Write a one-screen plan with scope, an intended-change diagram and the decisions that need the user's approval, then stop and wait. Use before any task that touches more than one file or about 50 lines, adds a dependency, changes an interface or numerical results, or whenever the user says plan, design, propose or \"before you start\"."
 ---
 
 # plan-first

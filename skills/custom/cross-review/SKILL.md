@@ -1,6 +1,6 @@
 ---
 name: cross-review
-description: Review another agent's code change for scope creep, undeclared decisions and unapproved Tier 2 changes as well as bugs, and turn judgment calls into short questions for the human. Use when asked to review, check or audit a diff, branch, PR or another model's work, especially in a builder/reviewer setup.
+description: "[grimoire] Review another agent's code change for scope creep, undeclared decisions and unapproved Tier 2 changes as well as bugs, and turn judgment calls into short questions for the human. Use when asked to review, check or audit a diff, branch, PR or another model's work, especially in a builder/reviewer setup."
 ---
 
 # cross-review
