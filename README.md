@@ -1,116 +1,69 @@
-# Agent control kit
+# silicon-grimoire
 
-Keeps coding agents (Claude Code, Gemini CLI) from deciding things behind your back, and makes them
-show you what they built as diagrams at three zoom levels.
+Personal repository of custom and imported agent skills plus shared control rules (`AGENTS.md`), wired into Antigravity, Claude Code, and Gemini CLI from one source of truth.
 
-```
-AGENTS.md                      control rules: decision tiers, scope, decision log, end-of-task report
-.agents/skills.json            registers skills/custom and skills/imported locally for Antigravity
-link.sh                        wires skills globally into Antigravity, Claude Code, and Gemini CLI (needs python3)
+## Layout
+
+```text
+AGENTS.md            control rules: decision tiers (0/1/2), scope, decision log, output style
+.agents/skills.json  local skill registration for Antigravity
+link.sh              wires skills globally to Antigravity, Claude Code, and Gemini CLI (needs python3)
 skills/
-  custom/                      your own skills
-    plan-first/                one-screen plan + decisions for you, then STOP
-    change-map/                pipeline / call-graph / control-flow diagrams of a change
-      scripts/changemap.py     ast-based call graph + flow charts → Mermaid (Python, stdlib only)
-      scripts/map_template.html  the interactive map page (filled in by `changemap.py html`)
-      scripts/vendor/          cytoscape.js + dagre layout (MIT), inlined so the map works offline
-    codebase-map/              docs/ARCHITECTURE.md: stages, shapes, call trees, "where to change X"
-    cross-review/              reviewer role: scope creep, undeclared decisions, questions for you
-  imported/                    third-party skills (scanned automatically alongside custom/)
-examples/                      what the output looks like on a toy ML pipeline (open examples/example-map.html)
+  custom/            selfmade skills
+  imported/          third-party skills
+examples/            sample change-map report and offline map (examples/example-map.html)
 ```
 
-## Install
+## Skills
 
-**For all your projects (recommended):** keep this repo as your single source of truth and run `./link.sh` (requires `bash` 3.2+ and `python3` stdlib):
-```bash
-./link.sh --dry-run            # preview planned JSON edits, mkdirs, and symlinks
-./link.sh                      # wire Antigravity (~/.gemini/config/skills.json), Claude Code, Gemini CLI
-./link.sh --rules              # also symlink AGENTS.md if ~/.claude/CLAUDE.md / ~/.gemini/GEMINI.md do not exist
-```
-- **Antigravity (app + CLI):** reads `.agents/skills.json` inside this repo and `~/.gemini/config/skills.json` globally. Both list `skills/custom` and `skills/imported`, so new skill folders show up automatically.
-- **Claude Code (CLI + VS Code) and Gemini CLI:** `link.sh` symlinks each skill into `~/.claude/skills/<name>` and `~/.gemini/skills/<name>`. Re-run `./link.sh` after adding a new skill folder.
-- Existing files or conflicting symlinks are never overwritten (`link.sh` prints `SKIP` and exits `3`).
+### Custom (`skills/custom/`)
 
-**Instructions file (per repo):** copy `AGENTS.md` into a project's root `AGENTS.md`.
-- Claude Code reads `AGENTS.md` by itself only when there is no `CLAUDE.md`. If you keep a
-  `CLAUDE.md`, put `@AGENTS.md` (or `@/path/to/silicon-grimoire/AGENTS.md`) at its top.
-- Gemini CLI reads `GEMINI.md` by default. Either point it at `AGENTS.md` in `.gemini/settings.json`:
-  `{ "context": { "fileName": ["AGENTS.md", "GEMINI.md"] } }`
-  or symlink: `ln -s AGENTS.md GEMINI.md`.
+| Skill | What it does | When / how to use |
+|---|---|---|
+| `codebase-map` | Traces entry points and writes `docs/ARCHITECTURE.md` + `docs/agent/stages.json` + `map.html`. | Starting in a new repo or stale area: *"Use `codebase-map` to map this repo."* |
+| `plan-first` | Writes a one-screen plan (`docs/agent/plans/`) with scope, diagram, and Tier 2 decisions, then stops. | Before multi-file, >50-line, interface, or numerical changes: *"Use `plan-first` for X."* |
+| `change-map` | Uses Python `ast` (`scripts/changemap.py`, stdlib only) to build call graphs, control-flow charts, and offline `docs/agent/map.html`. | After finishing edits or to inspect code flow: *"Run `change-map` against `main`."* |
+| `cross-review` | Audits another model's diff for scope creep, unlogged choices, unapproved Tier 2 edits, and bugs; outputs one-line questions. | In a fresh second-model session: *"Use `cross-review` on my diff against `main`."* |
 
-**Skills, copied into a single repo (if not using `link.sh`):**
-Skill folders must sit **one level** below `.agents/skills/`:
-```bash
-mkdir -p .agents/skills && cp -r skills/custom/* .agents/skills/
-mkdir -p .claude && ln -s ../.agents/skills .claude/skills
-```
+### Imported (`skills/imported/`)
 
-Check: `/skills` in Claude Code or Gemini CLI should list the four skills. In Gemini CLI, skills may need enabling in `/settings` first.
-
-**One layout for all four tools (per repo):**
-```
-AGENTS.md                 ← Antigravity, Claude Code (if no CLAUDE.md), Gemini CLI (via settings)
-.agents/skills/<name>/    ← Antigravity, Gemini CLI (or .agents/skills.json pointing to skill groups)
-.claude/skills → ../.agents/skills   ← Claude Code CLI + VS Code extension (symlink)
-.gemini/settings.json     ← { "context": { "fileName": ["AGENTS.md", "GEMINI.md"] } }
-```
-
-**Seeing the diagrams:** GitHub renders Mermaid in Markdown. In VS Code, install a Mermaid preview
-extension (e.g. "Markdown Preview Mermaid Support"). For PNGs: `npm i -g @mermaid-js/mermaid-cli`.
-
-## The loop
-
-| Step | Who | Skill | You do |
+| Skill | Source | What it does | When / how to use |
 |---|---|---|---|
-| 0. New repo / area | builder | `codebase-map` | read ARCHITECTURE.md once, fix what's wrong |
-| 1. Plan | builder | `plan-first` | approve, or answer D1/D2…: **this is where you steer** |
-| 2. Build | builder | (AGENTS.md rules) | nothing, unless it stops on a Tier 2 question |
-| 3. Map | builder | `change-map` | look at L0 → L1, skim the reading order |
-| 4. Review | other model | `cross-review` | answer "Questions for you" |
-| 5. Fix | builder | — | — |
+| _(none yet)_ | — | — | — |
 
-Swap builder and reviewer between Claude and Gemini as you like. The reviewer is most useful when
-it did not see the build.
+## How to use
 
-## The interactive map
-
+### 1. Wire globally (once per machine)
+Requires `bash` 3.2+ and `python3` (stdlib only):
 ```bash
-python3 skills/custom/change-map/scripts/changemap.py html --base main   # → docs/agent/map.html, open in a browser
+./link.sh --dry-run   # preview JSON updates, mkdirs, and symlinks
+./link.sh             # registers skills in Antigravity (~/.gemini/config/skills.json), Claude Code, Gemini CLI
 ```
-One offline HTML file with these views:
-- **Overview:** pipeline stages (from `docs/agent/stages.json`) or modules, with call counts between them.
-- **Changes:** changed functions and their callers and callees.
-- **Explore:** grows as you double-click nodes or run queries.
-- **Flow:** a function's branches and loops. Double-click a ▶ step to open the function it calls.
+- **Global rules (`AGENTS.md`, optional):**
+  - Antigravity (`~/.gemini/GEMINI.md`): add `@[silicon-grimoire AGENTS.md](/path/to/silicon-grimoire/AGENTS.md)`
+  - Claude Code (`~/.claude/CLAUDE.md`): add `@/path/to/silicon-grimoire/AGENTS.md`
+  - Or run `./link.sh --rules` if those files do not exist yet (existing files are never overwritten; `SKIP` exits `3`).
 
-Query box: `callers X`, `callees X 2`, `path A B`, `flow X`, `group G`, or a name.
-**Ask the agent** (right panel) copies a prompt. Paste it to Claude or Gemini; the agent answers and
-saves the answer with `changemap.py note …`, then regenerates the map, so the answer shows up on that
-function. Over time the map collects the "why" behind your code.
+### 2. Verify and invoke
+- **Check access:** run `/skills` in Claude Code / Gemini CLI, or ask Antigravity to list its non-builtin skills.
+- **Trigger:** agents auto-load skills from their `description:` frontmatter, or call a skill explicitly by name (e.g., *"Use `plan-first` before editing"*).
 
-Commit `docs/agent/notes.json`, `decisions.md` and `stages.json`. `map.html` is generated, so
-gitignore it or commit it as you prefer.
+### 3. Typical build/review loop
+1. **Map** a new repo once with `codebase-map`.
+2. **Plan** with `plan-first` and answer any Tier 2 decisions before edits start.
+3. **Build** under `AGENTS.md` rules, then visualize the diff with `change-map`.
+4. **Review** with a different model using `cross-review` and answer its questions.
 
-## Using the script directly
+### 4. Add a new skill
+1. Create `skills/custom/<name>/SKILL.md` (or `skills/imported/<name>/SKILL.md`) with `name` and `description` YAML frontmatter.
+2. Re-run `./link.sh` (updates Claude Code and Gemini CLI symlinks; Antigravity picks up new folders automatically).
+3. Add one row to the **Skills** table above.
 
+### 5. Run `changemap.py` directly (Python repos)
 ```bash
-python3 skills/custom/change-map/scripts/changemap.py graph --base main         # what changed vs main
-python3 skills/custom/change-map/scripts/changemap.py flow  src/train.py::train  # how one function branches
-python3 skills/custom/change-map/scripts/changemap.py calls src/train.py::main --depth 3
+S=skills/custom/change-map/scripts/changemap.py
+python3 "$S" html  --base main                     # interactive offline docs/agent/map.html
+python3 "$S" graph --base main                     # changed functions + callers/callees (Mermaid)
+python3 "$S" flow  path/file.py::Class.method      # branch/loop control flow (Mermaid)
+python3 "$S" calls path/file.py::main --depth 2    # call tree N levels down
 ```
-Python only, no dependencies. Calls through local variables or containers (`model(x)`,
-`for block in self.blocks`) are not followed. Solid arrows are resolved through names and imports; dotted arrows
-are guesses from a unique method name (e.g. `model.loss(...)` where `model` is a local variable).
-Library calls (torch, numpy) are left out of graphs and listed by name in flow charts.
-
-## Tuning
-
-- **Still too wordy?** The length limits and fixed message shapes in "How to write to me" do more
-  than any "be concise" line. Tighten the line counts, and add the phrases that annoy you to the
-  banned list.
-
-- **Too many questions?** Move items from Tier 2 to Tier 1 in AGENTS.md. Start strict, then loosen.
-- **Still surprised by choices?** Run `cross-review` and look at "Missing" decisions. Every
-  recurring kind of choice the builder hides is a line to add to the Tier 1 or Tier 2 list.
-- **ML-specific:** the Tier 2 line about numerical results is the most important one. Keep it.
